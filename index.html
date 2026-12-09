@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>知識樹測驗</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="header-inner">
+    <h1>國小數學題目測驗</h1>
+    <label class="difficulty-control" for="difficulty-select">
+      題型
+      <select id="difficulty-select" aria-describedby="bank-note">
+        <option value="easy">簡單</option>
+        <option value="hard">困難</option>
+      </select>
+    </label>
+  </div>
+</header>
+<main id="app">
+  <p id="bank-note" class="bank-note">切換題型會重新載入題目，並從第一題重新開始。</p>
+  <div class="activity-grid">
+    <section id="h5p-area" class="panel" aria-labelledby="quiz-heading">
+      <h2 id="quiz-heading">挑戰題目</h2>
+      <div id="h5p-container"></div>
+    </section>
+    <section id="p5-area" class="panel" aria-labelledby="tree-heading">
+      <h2 id="tree-heading">我的知識樹</h2>
+      <p class="tree-help">答對一題，樹上就會多一顆紅蘋果！</p>
+      <div id="p5-canvas" aria-label="答對題目後會長出蘋果的樹"></div>
+    </section>
+  </div>
+  <section class="records panel" aria-labelledby="records-heading">
+    <div class="records-heading">
+      <h2 id="records-heading">作答紀錄</h2>
+      <p id="connection-status" role="status" aria-live="polite">正在連接題目…</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">題數</th><th scope="col">題目</th><th scope="col">結果</th><th scope="col">作答時間</th></tr>
+        </thead>
+        <tbody id="answer-records">
+          <tr id="empty-record"><td colspan="4">完成第一題後，作答紀錄會出現在這裡。</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<script src="lib/p5.min.js"></script>
+<script src="h5p-player/main.bundle.js"></script>
+<script>
+const H5P_PATH = 'h5p/quiz';
+const difficultySelect = document.getElementById('difficulty-select');
+const selectedDifficulty = new URLSearchParams(window.location.search).get('difficulty') === 'hard'
+  ? 'hard'
+  : 'easy';
+const BANK_CONTENT_PATH = `h5p/quiz-banks/${selectedDifficulty}/content`;
+
+difficultySelect.value = selectedDifficulty;
+difficultySelect.addEventListener('change', () => {
+  const nextUrl = new URL(window.location.href);
+  nextUrl.searchParams.set('difficulty', difficultySelect.value);
+  window.location.assign(nextUrl.href);
+});
+
+window.h5pReady = (async () => {
+  const el = document.getElementById('h5p-container');
+  try {
+    const [libraryResponse, bankResponse] = await Promise.all([
+      fetch(H5P_PATH + '/h5p.json'),
+      fetch(BANK_CONTENT_PATH + '/content.json')
+    ]);
+    if (!libraryResponse.ok) {
+      throw new Error('找不到 H5P 程式庫設定：' + H5P_PATH + '/h5p.json');
+    }
+    if (!bankResponse.ok) {
+      throw new Error('找不到「' + (selectedDifficulty === 'easy' ? '簡單' : '困難') + '」題庫：' + BANK_CONTENT_PATH + '/content.json');
+    }
+    await new H5PStandalone.H5P(el, {
+      h5pJsonPath: H5P_PATH,
+      contentJsonPath: BANK_CONTENT_PATH,
+      librariesPath: H5P_PATH,
+      frameJs: 'h5p-player/frame.bundle.js',
+      frameCss: 'h5p-player/styles/h5p.css',
+      customCss: 'style.css'
+    });
+    return el.querySelector('iframe');
+  } catch (e) {
+    el.innerHTML = '<p class="warn">H5P 載入失敗：' + e.message + '。請用 Live Server 開啟，並確認 h5p/quiz-banks 內有題庫檔案。</p>';
+    return null;
+  }
+})();
+</script>
+<script src="bridge.js"></script>
+<script src="sketch.js"></script>
+</body>
+</html>
